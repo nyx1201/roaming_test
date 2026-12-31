@@ -19,7 +19,9 @@ void main() {
     messenger.setMockMethodCallHandler(const MethodChannel('wifi_roaming'), (_) async => null);
     messenger.setMockStreamHandler(
       const EventChannel('wifi_roaming/events'),
-      MockStreamHandler.inline(onListen: (_, events) => sink = events),
+      MockStreamHandler.inline(onListen: (_, events) {
+        sink = events;
+      }),
     );
     dir = Directory.systemTemp.createTempSync();
     monitor = Monitor(

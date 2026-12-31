@@ -36,6 +36,7 @@ class VideoController extends ChangeNotifier {
   int? textureId;
   Size size = const Size(1920, 1080);
   String message = ''; // 영상 위에 띄울 안내
+  String info = ''; // VLC의 진행 상태와 오류. 안내가 있을 때만 함께 보여 준다
 
   /// 재생 중이면 끊고 주어진 주소로 다시 접속한다.
   void start(String url) {
@@ -81,6 +82,7 @@ class VideoController extends ChangeNotifier {
       ..reset()
       ..start();
     final serial = ++_serial;
+    info = '';
     _show('영상 접속 중\n$url');
     final id = await Native.videoPlay(url, tcp: _tcp, serial: serial);
     if (textureId != id) {
@@ -94,6 +96,9 @@ class VideoController extends ChangeNotifier {
     switch (e['type']) {
       case 'frame':
         _onFrame(e['elapsed'] as int, e['width'] as int, e['height'] as int);
+      case 'videoInfo':
+        info = e['text'] as String;
+        if (message.isNotEmpty) notifyListeners();
       case 'videoFailed':
         _retry('영상 연결 끊김');
     }
@@ -173,16 +178,28 @@ class VideoPane extends StatelessWidget {
         fit: StackFit.expand,
         children: [
           if (controller.textureId case final id?) _picture(id, controller.size),
-          Center(
-            child: Text(
-              controller.message,
-              textAlign: TextAlign.center,
-              style: const TextStyle(
-                color: Colors.white,
-                shadows: [Shadow(blurRadius: 4), Shadow(blurRadius: 4)],
+          if (controller.message.isNotEmpty)
+            Center(
+              child: SingleChildScrollView(
+                child: Text.rich(
+                  TextSpan(
+                    text: controller.message,
+                    children: [
+                      if (controller.info.isNotEmpty)
+                        TextSpan(
+                          text: '\n${controller.info}',
+                          style: const TextStyle(fontSize: 11),
+                        ),
+                    ],
+                  ),
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    shadows: [Shadow(blurRadius: 4), Shadow(blurRadius: 4)],
+                  ),
+                ),
               ),
             ),
-          ),
           Positioned(
             right: 4,
             bottom: 0,

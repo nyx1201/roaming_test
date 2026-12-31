@@ -18,6 +18,7 @@ final class VideoPlayer {
   private let worker = DispatchQueue(label: "video")
   private var player: OpaquePointer?
   private var watch: DispatchSourceTimer?
+  private var checks = 0
 
   init(textures: FlutterTextureRegistry, send: @escaping ([String: Any]) -> Void) {
     self.textures = textures
@@ -36,6 +37,7 @@ final class VideoPlayer {
 
   private func open(url: String, tcp: Bool, serial: Int) {
     close()
+    vlc_clear_log()
     guard let vlc = Self.vlc, let media = libvlc_media_new_location(vlc, url) else {
       return fail(serial)
     }
@@ -80,7 +82,12 @@ final class VideoPlayer {
     let watch = DispatchSource.makeTimerSource(queue: worker)
     watch.schedule(deadline: .now() + 0.25, repeating: 0.25)
     watch.setEventHandler { [weak self] in
-      guard let self, let player = self.player, vlc_has_failed(player) != 0 else { return }
+      guard let self, let player = self.player else { return }
+      guard vlc_has_failed(player) != 0 else {
+        self.checks += 1
+        if self.checks % 4 == 0 { self.report(serial) }  // 1초마다
+        return
+      }
       self.watch?.cancel()
       self.watch = nil
       self.fail(serial)
@@ -98,7 +105,18 @@ final class VideoPlayer {
     self.player = nil
   }
 
+  /// 영상이 나오지 않는 이유를 화면에서 알 수 있게 VLC의 진행 상태와 오류를 보낸다.
+  private func report(_ serial: Int) {
+    var text = [CChar](repeating: 0, count: 2048)
+    vlc_describe(player, &text, text.count)
+    let info = String(cString: text)
+    DispatchQueue.main.async {
+      self.send(["type": "videoInfo", "serial": serial, "text": info])
+    }
+  }
+
   private func fail(_ serial: Int) {
+    report(serial)
     DispatchQueue.main.async { self.send(["type": "videoFailed", "serial": serial]) }
   }
 }

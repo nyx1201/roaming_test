@@ -4,6 +4,8 @@
 #ifndef LIB_VLC_H
 #define LIB_VLC_H
 
+#include <stddef.h>
+
 typedef struct libvlc_instance_t libvlc_instance_t;
 typedef struct libvlc_media_t libvlc_media_t;
 typedef struct libvlc_media_player_t libvlc_media_player_t;
@@ -35,5 +37,11 @@ libvlc_instance_t *vlc_create(void);
 
 /// 재생이 끝났거나(Ended) 오류(Error)가 났으면 1.
 int vlc_has_failed(libvlc_media_player_t *player);
+
+/// 지금까지 모은 VLC의 경고와 오류를 지운다.
+void vlc_clear_log(void);
+
+/// 어느 단계까지 진행됐는지와 최근의 경고·오류를 text에 적는다. player는 NULL이어도 된다.
+void vlc_describe(libvlc_media_player_t *player, char *text, size_t size);
 
 #endif
