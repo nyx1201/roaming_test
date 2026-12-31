@@ -23,6 +23,7 @@ class VideoController extends ChangeNotifier {
   final _meter = FreezeMeter();
   final _sinceProgress = Stopwatch(); // 접속을 시작했거나 마지막 프레임을 받은 뒤 지난 시간
   final _sinceFrame = Stopwatch(); // 다시 접속하는 동안에도 멈춘 시간을 재기 위해 따로 둔다
+  final _sinceStart = Stopwatch(); // 이번 접속에서 첫 프레임을 받은 뒤 지난 시간
   final _sinceFailure = Stopwatch(); // 돌고 있으면 다시 접속하기를 기다리는 중
   Timer? _timer;
   String _url = '';
@@ -38,6 +39,7 @@ class VideoController extends ChangeNotifier {
   Size size = const Size(1920, 1080);
   String message = ''; // 영상 위에 띄울 안내
   String info = ''; // VLC의 진행 상태와 오류. 안내가 있을 때만 함께 보여 준다
+  String lastDrop = ''; // 나오던 영상이 마지막으로 끊긴 이유. 다시 나올 때까지 보여 준다
 
   /// 재생 중이면 끊고 주어진 주소로 다시 접속한다.
   void start(String url) {
@@ -64,6 +66,7 @@ class VideoController extends ChangeNotifier {
       onFreeze(frozen, '${_meter.describe(frozen)}, 영상이 돌아오기 전에 측정이 끝남');
     }
     _reconnected = false;
+    lastDrop = '';
   }
 
   @override
@@ -111,6 +114,11 @@ class VideoController extends ChangeNotifier {
       ..reset()
       ..start();
     _sinceProgress.reset();
+    if (!_showing) {
+      _sinceStart
+        ..reset()
+        ..start();
+    }
     _showing = true;
     _sinceFailure
       ..stop()
@@ -123,10 +131,11 @@ class VideoController extends ChangeNotifier {
     _show('');
     final frozen = _meter.onFrame(now);
     if (frozen >= 0) {
-      final how = _reconnected ? '영상을 다시 접속해 재개' : '접속을 유지한 채 재개';
+      final how = _reconnected ? '영상을 다시 접속해 재개. $lastDrop' : '접속을 유지한 채 재개';
       onFreeze(frozen, '${_meter.describe(frozen)}, $how');
     }
     _reconnected = false;
+    lastDrop = '';
   }
 
   void _onCheck() {
@@ -144,7 +153,12 @@ class VideoController extends ChangeNotifier {
 
   void _retry(String reason) {
     if (_sinceFailure.isRunning) return;
-    if (!_showing) _tcp = !_tcp;
+    if (_showing) {
+      final vlc = info.replaceAll('\n', ' / ');
+      lastDrop = '끊긴 이유: ${_sinceStart.elapsed.inSeconds}초 재생 후 $reason ($vlc)';
+    } else {
+      _tcp = !_tcp;
+    }
     _sinceFailure.start();
     _show('$reason, 다시 접속합니다.\n$_url');
   }
@@ -186,11 +200,9 @@ class VideoPane extends StatelessWidget {
                   TextSpan(
                     text: controller.message,
                     children: [
-                      if (controller.info.isNotEmpty)
-                        TextSpan(
-                          text: '\n${controller.info}',
-                          style: const TextStyle(fontSize: 11),
-                        ),
+                      for (final text in [controller.info, controller.lastDrop])
+                        if (text.isNotEmpty)
+                          TextSpan(text: '\n$text', style: const TextStyle(fontSize: 11)),
                     ],
                   ),
                   textAlign: TextAlign.center,

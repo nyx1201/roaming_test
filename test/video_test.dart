@@ -22,7 +22,8 @@ void main() {
         sink = events;
       }),
     );
-    final controller = VideoController(onFreeze: (_, _) {});
+    final freezes = <String>[];
+    final controller = VideoController(onFreeze: (_, detail) => freezes.add(detail));
     await tester.pumpWidget(
       MaterialApp(
         home: Center(
@@ -61,6 +62,18 @@ void main() {
     await send({'type': 'frame', 'elapsed': 1, 'width': 1920, 'height': 1080});
     await send({'type': 'videoInfo', 'text': lines});
     expect(find.textContaining('접속 실패'), findsNothing);
+
+    // 나오던 영상이 끊기면, 다시 접속하는 동안과 멈춤 기록에 이유가 남는다.
+    await send({'type': 'videoInfo', 'text': 'VLC 상태: 끝남\n받음 9KB'});
+    await send({'type': 'videoFailed'});
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 3100)));
+    await tester.pump(const Duration(milliseconds: 250));
+    await tester.pump();
+    expect(find.textContaining('영상 접속 중'), findsOneWidget);
+    expect(find.textContaining('영상 연결 끊김 (VLC 상태: 끝남 / 받음 9KB)'), findsOneWidget);
+    await send({'type': 'frame', 'elapsed': 5000, 'width': 1920, 'height': 1080});
+    expect(freezes.single, contains('다시 접속해 재개. 끊긴 이유: '));
+    expect(find.textContaining('끊긴 이유'), findsNothing);
 
     await tester.pumpWidget(const SizedBox());
     controller.dispose();
