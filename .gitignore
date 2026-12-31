@@ -1,6 +1,7 @@
 .dart_tool/
 .flutter-plugins-dependencies
 build/
+dist/
 
 # 서명용 파일. 저장소에 올리면 안 된다.
 *.key

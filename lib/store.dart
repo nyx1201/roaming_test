@@ -8,6 +8,11 @@ import 'core.dart';
 
 const defaultStreamUrl = 'rtsp://192.168.1.179:8554/live';
 
+final _streamUrlFormat = RegExp(r'^(rtsp://.+|udp://[^@]*@[^@]*:\d{1,5})$', caseSensitive: false);
+
+/// 재생할 수 있는 주소 형식인지. UDP에서 '@'가 빠지면 VLC가 적은 포트가 아니라 1234번에서 기다리므로 받지 않는다.
+bool isStreamUrl(String url) => _streamUrlFormat.hasMatch(url);
+
 /// 안드로이드·리눅스 앱과 열 이름·순서가 같아 결과를 한 표로 합칠 수 있다.
 /// 'Android버전' 열에는 iOS 버전이 들어간다.
 const csvHeader =

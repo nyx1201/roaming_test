@@ -2,7 +2,7 @@ import CoreVideo
 import Flutter
 import LibVlc
 
-/// RTSP 영상을 libVLC로 재생하고, 프레임을 Flutter 텍스처로 넘기면서 보여 준 시각을 잰다.
+/// RTSP·UDP 영상을 libVLC로 재생하고, 프레임을 Flutter 텍스처로 넘기면서 보여 준 시각을 잰다.
 ///
 /// 언제 다시 접속할지는 Dart의 VideoController가 정한다.
 final class VideoPlayer {

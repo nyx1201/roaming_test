@@ -125,6 +125,8 @@ Map<String, ApEntry> parseAps(String text) {
 }
 
 /// 특정 순간의 Wi-Fi 연결 정보. 모르는 숫자는 0, 모르는 글자는 ''.
+///
+/// 앱 서명에 권한이 없으면 연결된 것만 알 수 있다. 이때는 SSID와 BSSID가 모두 ''이다.
 class Snapshot {
   const Snapshot({
     required this.ssid,
@@ -153,6 +155,9 @@ class Snapshot {
   final String security;
   final String ip;
   final String gateway;
+
+  /// 어느 AP에 연결됐는지 아는지.
+  bool get identified => bssid.isNotEmpty;
 
   Map<String, dynamic> toJson() => {
     'ssid': ssid,
@@ -283,6 +288,8 @@ class EventDetector {
     current = s;
     if (cur == null) {
       _connect(s, wall, elapsed);
+    } else if (!cur.identified) {
+      // 같은 연결의 정보를 뒤늦게 읽은 것이므로 전환이 아니다.
     } else if (cur.ssid != s.ssid) {
       _listener(
         EventType.ssidChanged,
@@ -321,16 +328,22 @@ class EventDetector {
     _last = last;
     _lostAt = elapsed;
     current = null;
-    _listener(EventType.disconnected, last, null, -1, '끊기기 직전 접속 정보', wall);
+    final detail = last.identified ? '끊기기 직전 접속 정보' : _unread;
+    _listener(EventType.disconnected, last, null, -1, detail, wall);
   }
 
   void _connect(Snapshot s, int wall, int elapsed) {
     final last = _last;
     if (last == null) {
-      _listener(EventType.connected, s, null, -1, '', wall);
+      _listener(EventType.connected, s, null, -1, s.identified ? '' : _unread, wall);
       return;
     }
     final gap = elapsed - _lostAt;
+    if (!last.identified || !s.identified) {
+      final detail = '끊김 시간 ${gap}ms, $_unread. 같은 AP인지 알 수 없음';
+      _listener(EventType.reconnected, s, last, gap, detail, wall);
+      return;
+    }
     final what = last.ssid != s.ssid
         ? _ssidDelta(last, s)
         : last.bssid == s.bssid
@@ -356,6 +369,8 @@ class EventDetector {
 
   String _bssidDelta(Snapshot a, Snapshot b) => '${_named(a.bssid)} → ${_named(b.bssid)}';
 }
+
+const _unread = 'SSID/BSSID를 읽지 못함';
 
 String _ssidDelta(Snapshot a, Snapshot b) => 'SSID ${a.ssid} → ${b.ssid}';
 

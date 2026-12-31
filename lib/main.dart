@@ -189,7 +189,7 @@ class _HomePageState extends State<HomePage> {
       if (_location != 'precise') "'정확한 위치' 권한이 없거나 위치 서비스가 꺼져 있어 SSID/BSSID를 읽을 수 없습니다.",
       if (_monitor.running && _monitor.noInfo)
         'Wi-Fi에 연결돼 있지만 SSID/BSSID를 읽지 못하고 있습니다. 정확한 위치 권한과 앱 서명의 '
-            "'Access WiFi Information'을 확인하세요.",
+            "'Access WiFi Information'을 확인하세요. 읽지 못하는 동안에는 로밍을 판정할 수 없습니다.",
       if (s != null && s.mac.isEmpty)
         'iOS는 앱에 단말 MAC을 알려 주지 않습니다. 메뉴 > 단말 MAC 직접 입력에서 입력하세요.'
       else if (s != null && isRandomized(s.mac))
@@ -224,7 +224,7 @@ class _HomePageState extends State<HomePage> {
     final all = {
       ...known,
       for (final s in [_monitor.current, for (final r in _monitor.log.records) r.info])
-        if (s != null) s.bssid: known[s.bssid] ?? const ApEntry('', 0),
+        if (s != null && s.identified) s.bssid: known[s.bssid] ?? const ApEntry('', 0),
     };
     final order = all.keys.toList()
       ..sort((a, b) {
@@ -283,14 +283,16 @@ class _HomePageState extends State<HomePage> {
   Future<void> _editStream() async {
     final value = await _edit(
       title: '영상 주소 변경',
-      message: 'RTSP 주소를 적습니다. 비워 두면 기본 주소를 씁니다.',
+      message:
+          'RTSP나 UDP 주소를 적습니다. 비워 두면 기본 주소를 씁니다.\n'
+          'UDP는 udp://@:5000처럼 이 기기가 받을 포트를 적습니다.',
       text: _settings.streamUrl,
       hint: defaultStreamUrl,
     );
     if (value == null) return;
     final url = value.trim().isEmpty ? defaultStreamUrl : value.trim();
-    if (!url.toLowerCase().startsWith('rtsp://')) {
-      _toast('rtsp://로 시작하는 주소가 아니어서 저장하지 않았습니다.');
+    if (!isStreamUrl(url)) {
+      _toast('rtsp://주소 또는 udp://@:포트 형식이 아니어서 저장하지 않았습니다.');
       return;
     }
     _settings.streamUrl = url;
@@ -546,15 +548,19 @@ class _HomePageState extends State<HomePage> {
               const _Chip('연결 없음', _bad)
             else ...[
               const _Chip('연결됨', _good),
-              s.frequency == 0
-                  ? const _Chip('대역 미등록', _fair)
-                  : _Chip(bandOf(s.frequency), _primary),
-              name.isEmpty ? const _Chip('AP 이름 미등록', _fair) : _Chip(name, _primaryDark),
+              if (s.identified) ...[
+                s.frequency == 0
+                    ? const _Chip('대역 미등록', _fair)
+                    : _Chip(bandOf(s.frequency), _primary),
+                name.isEmpty ? const _Chip('AP 이름 미등록', _fair) : _Chip(name, _primaryDark),
+              ],
             ],
           ],
         ),
         if (s == null)
           Text(running ? 'Wi-Fi 연결 없음 (또는 정보 확인 중)' : "'측정 시작'을 눌러 주세요.")
+        else if (!s.identified)
+          const Text('SSID/BSSID를 읽을 수 없어 끊김과 재연결만 기록합니다.')
         else ...[
           Text(s.ssid, style: const TextStyle(fontSize: 18)),
           Text(s.bssid, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
@@ -629,7 +635,7 @@ class _EventTile extends StatelessWidget {
             style: TextStyle(color: color, fontSize: 16, fontWeight: FontWeight.bold),
           ),
           Text(r.timeText, style: const TextStyle(color: _textSub, fontSize: 12)),
-          if (s != null) ...[
+          if (s != null && s.identified) ...[
             Text('SSID: ${s.ssid}'),
             Text(
               'BSSID: ${s.bssid}$name',

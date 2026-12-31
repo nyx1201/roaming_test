@@ -27,7 +27,8 @@ class Monitor extends ChangeNotifier {
 
   EventDetector _detector = EventDetector((_, _, _, _, _, _) {});
   String? _path;
-  int? _noInfoSince; // Wi-Fi는 연결됐는데 SSID를 읽지 못하기 시작한 때
+  ({int wall, int elapsed})? _noInfoSince; // Wi-Fi는 연결됐는데 SSID를 읽지 못하기 시작한 때
+  bool? _readable; // 이번 측정에서 SSID를 읽을 수 있는지. 아직 모르면 null
   bool noInfo = false;
 
   Snapshot? get current => running ? _detector.current : null;
@@ -37,6 +38,7 @@ class Monitor extends ChangeNotifier {
     _detector = EventDetector(_record);
     _path = null;
     _noInfoSince = null;
+    _readable = null;
     noInfo = false;
     running = true;
     add(LogRecord(_now(), EventType.monitorStart, detail: device));
@@ -102,6 +104,8 @@ class Monitor extends ChangeNotifier {
     final wall = e['wall'] as int, elapsed = e['elapsed'] as int;
     final ssid = e['ssid'] as String?;
     if (e['wifi'] != true) {
+      // 읽을 수 있는지 알기 전에 끊겨도, 연결됐던 것은 남긴다.
+      if (_readable == null) _onUnread();
       _noInfoSince = null;
       noInfo = false;
       _detector.onDisconnected(wall, elapsed);
@@ -111,8 +115,13 @@ class Monitor extends ChangeNotifier {
     final bssid = normalizeMac(e['bssid'] as String? ?? '');
     if (ssid == null || bssid.isEmpty) {
       // Wi-Fi는 연결돼 있으므로 끊김이 아니다. 계속되면 권한 문제로 보고 알린다.
-      _noInfoSince ??= elapsed;
-      final failed = elapsed - _noInfoSince! >= _noInfoLimitMs;
+      final since = _noInfoSince ??= (wall: wall, elapsed: elapsed);
+      final failed = _readable == false || elapsed - since.elapsed >= _noInfoLimitMs;
+      // 읽은 적이 있으면 잠시 못 읽는 것이므로, 다시 읽을 때까지 기다린다.
+      if (failed && _readable != true) {
+        _readable = false;
+        _onUnread();
+      }
       if (failed != noInfo) {
         noInfo = failed;
         notifyListeners();
@@ -120,6 +129,7 @@ class Monitor extends ChangeNotifier {
       return;
     }
     _noInfoSince = null;
+    _readable = true;
     final before = _detector.current;
     final wasNoInfo = noInfo;
     noInfo = false;
@@ -139,6 +149,17 @@ class Monitor extends ChangeNotifier {
     if (wasNoInfo || before == null || before.ip != s.ip || before.frequency != s.frequency) {
       notifyListeners();
     }
+  }
+
+  /// 어느 AP인지 모르는 채로 연결만 알린다. 시각은 연결된 것을 처음 안 때이다.
+  void _onUnread() {
+    final since = _noInfoSince;
+    if (since == null) return;
+    _detector.onSample(
+      Snapshot(ssid: '', bssid: '', mac: settings.mac),
+      since.wall,
+      since.elapsed,
+    );
   }
 
   void _onPath(String after, int wall) {
@@ -194,6 +215,7 @@ class Monitor extends ChangeNotifier {
 /// 팝업과 알림의 제목과 내용.
 (String, String) popupText(LogRecord r) {
   final s = r.info!;
+  if (!s.identified) return ('WiFi Disconnect', '${r.timeText}\nSSID/BSSID: 읽을 수 없음');
   final name = r.apName.isEmpty ? '' : ' [${r.apName}]';
   final (title, what) = r.type == EventType.ssidChanged
       ? ('WiFi SSID 변경', '${r.prev!.ssid} → ${s.ssid}')

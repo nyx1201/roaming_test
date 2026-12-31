@@ -99,6 +99,21 @@ void main() {
       expect([records[1].gapMs, records[3].gapMs], [-1, 800]);
     });
 
+    test('어느 AP인지 모르면 로밍이나 SSID 변경으로 판정하지 않는다', () {
+      detector.onDisconnected(1000, 1000);
+      sample('', 1500, ssid: '');
+      sample(ap2Five, 2000);
+      detector.onDisconnected(3000, 3000);
+      sample('', 3400, ssid: '');
+      detector.onDisconnected(4000, 4000);
+      sample('', 4900, ssid: '');
+      expectTypes([
+        for (var i = 0; i < 3; i++) ...[EventType.disconnected, EventType.reconnected],
+      ]);
+      expect([for (final r in records.skip(1)) r.gapMs], [-1, 500, -1, 400, -1, 900]);
+      expect(records.map((r) => r.verdict), everyElement(isNull));
+    });
+
     test('한 번의 전환은 한 번만 센다', () {
       sample(ap1Two, 1000);
       sample(ap2Five, 2000);
@@ -184,5 +199,14 @@ void main() {
       ..showVideo = true;
     expect(Settings(file).aps[ap1Five]!.name, 'AP1');
     expect(Settings(file).showVideo, isTrue);
+  });
+
+  test('영상 주소 형식', () {
+    for (final url in [defaultStreamUrl, 'udp://@:5000', 'UDP://192.168.1.179@:5000']) {
+      expect(isStreamUrl(url), isTrue, reason: url);
+    }
+    for (final url in ['udp://192.168.1.179:5000', 'udp://@', 'http://192.168.1.179']) {
+      expect(isStreamUrl(url), isFalse, reason: url);
+    }
   });
 }
