@@ -1,0 +1,11 @@
+.dart_tool/
+.flutter-plugins-dependencies
+build/
+
+# 서명용 파일. 저장소에 올리면 안 된다.
+*.key
+*.csr
+*.cer
+*.p8
+*.p12
+*.mobileprovision

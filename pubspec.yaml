@@ -1,0 +1,18 @@
+name: wifi_roaming_monitor
+description: Wi-Fi 밴드 스티어링과 AP 간 로밍 검증 앱 (iPhone)
+publish_to: none
+version: 1.11.0+1
+
+environment:
+  sdk: ^3.8.0
+
+dependencies:
+  flutter:
+    sdk: flutter
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+
+flutter:
+  uses-material-design: true

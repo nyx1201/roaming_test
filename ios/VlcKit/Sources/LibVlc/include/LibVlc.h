@@ -1,0 +1,39 @@
+// MobileVLCKit에 들어 있는 libVLC 3 C 함수 중 이 앱이 쓰는 것.
+// VLCKit의 공개 헤더에는 프레임마다 불리는 콜백이 없어서 직접 선언한다.
+// 선언은 VLC 3.0의 include/vlc/libvlc_media.h, libvlc_media_player.h와 같다.
+#ifndef LIB_VLC_H
+#define LIB_VLC_H
+
+typedef struct libvlc_instance_t libvlc_instance_t;
+typedef struct libvlc_media_t libvlc_media_t;
+typedef struct libvlc_media_player_t libvlc_media_player_t;
+
+typedef void *(*libvlc_video_lock_cb)(void *opaque, void **planes);
+typedef void (*libvlc_video_unlock_cb)(void *opaque, void *picture, void *const *planes);
+typedef void (*libvlc_video_display_cb)(void *opaque, void *picture);
+typedef unsigned (*libvlc_video_format_cb)(void **opaque, char *chroma, unsigned *width,
+                                           unsigned *height, unsigned *pitches, unsigned *lines);
+typedef void (*libvlc_video_cleanup_cb)(void *opaque);
+
+libvlc_media_t *libvlc_media_new_location(libvlc_instance_t *instance, const char *mrl);
+void libvlc_media_add_option(libvlc_media_t *media, const char *options);
+void libvlc_media_release(libvlc_media_t *media);
+
+libvlc_media_player_t *libvlc_media_player_new_from_media(libvlc_media_t *media);
+void libvlc_media_player_release(libvlc_media_player_t *player);
+int libvlc_media_player_play(libvlc_media_player_t *player);
+void libvlc_media_player_stop(libvlc_media_player_t *player);
+void libvlc_video_set_callbacks(libvlc_media_player_t *player, libvlc_video_lock_cb lock,
+                                libvlc_video_unlock_cb unlock, libvlc_video_display_cb display,
+                                void *opaque);
+void libvlc_video_set_format_callbacks(libvlc_media_player_t *player,
+                                       libvlc_video_format_cb setup,
+                                       libvlc_video_cleanup_cb cleanup);
+
+/// 실패하면 NULL.
+libvlc_instance_t *vlc_create(void);
+
+/// 재생이 끝났거나(Ended) 오류(Error)가 났으면 1.
+int vlc_has_failed(libvlc_media_player_t *player);
+
+#endif
