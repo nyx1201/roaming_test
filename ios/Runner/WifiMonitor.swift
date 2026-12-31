@@ -15,7 +15,7 @@ final class WifiMonitor: NSObject, CLLocationManagerDelegate {
   private var wifiPaths: NWPathMonitor?
   private var defaultPaths: NWPathMonitor?
   private var timer: Timer?
-  private var wifiPath: NWPath?
+  private var wifiPath: Network.NWPath?
   private var queryStartedAt: Int64?
   private var run = 0  // 중지하기 전에 보낸 조회의 응답을 가려낸다
 
@@ -109,7 +109,7 @@ final class WifiMonitor: NSObject, CLLocationManagerDelegate {
     send(event)
   }
 
-  private static func name(of path: NWPath) -> String {
+  private static func name(of path: Network.NWPath) -> String {
     if path.usesInterfaceType(.wifi) { return "Wi-Fi" }
     if path.usesInterfaceType(.cellular) { return "모바일 데이터" }
     if path.usesInterfaceType(.wiredEthernet) { return "유선 LAN" }
