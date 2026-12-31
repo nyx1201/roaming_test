@@ -8,10 +8,12 @@ void main() {
   testWidgets('VLC 오류는 영상이 나올 때까지만 보인다', (tester) async {
     late MockStreamHandlerEventSink sink;
     final serials = <int>[];
+    final tcp = <bool>[];
     final messenger = tester.binding.defaultBinaryMessenger;
     messenger.setMockMethodCallHandler(const MethodChannel('wifi_roaming'), (call) async {
       if (call.method != 'videoPlay') return null;
       serials.add((call.arguments as Map)['serial'] as int);
+      tcp.add((call.arguments as Map)['tcp'] as bool);
       return 1;
     });
     messenger.setMockStreamHandler(
@@ -39,6 +41,7 @@ void main() {
     );
     controller.start('rtsp://test/live');
     await tester.pump();
+    expect(tcp, [false]); // TCP를 먼저 요청하면 서버가 60초마다 끊는다
 
     Future<void> send(Map<String, Object> event, {int? serial}) async {
       sink.success({...event, 'serial': serial ?? serials.last});

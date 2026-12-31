@@ -28,8 +28,9 @@ class VideoController extends ChangeNotifier {
   String _url = '';
   int _serial = 0; // 지금 유효한 접속 번호
   int _lastFrame = 0;
-  // 서버가 TCP를 거절하면 VLC가 UDP로 받는다. 영상을 못 받으면 번갈아 시도한다.
-  bool _tcp = true;
+  // 영상을 못 받으면 번갈아 시도한다. TCP를 먼저 요청하면 서버가 거절해 UDP로 받을 때도 VLC가 연결 유지
+  // 신호를 보내지 않아, 시연 서버(VLC 3.0.20)가 60초마다 영상을 끊는다.
+  bool _tcp = false;
   bool _showing = false; // 이번 접속에서 영상이 나온 적이 있는지
   bool _reconnected = false; // 마지막 프레임 이후 다시 접속했는지
 

@@ -186,16 +186,8 @@ class _HomePageState extends State<HomePage> {
   List<String> _warnings() {
     final s = _monitor.current;
     return [
-      if (_location != 'precise') "'정확한 위치' 권한이 없거나 위치 서비스가 꺼져 있어 SSID/BSSID를 읽을 수 없습니다.",
-      if (_monitor.running && _monitor.noInfo)
-        'Wi-Fi에 연결돼 있지만 SSID/BSSID를 읽지 못하고 있습니다. 정확한 위치 권한과 앱 서명의 '
-            "'Access WiFi Information'을 확인하세요. 읽지 못하는 동안에는 로밍을 판정할 수 없습니다.",
       if (s != null && s.mac.isEmpty)
-        'iOS는 앱에 단말 MAC을 알려 주지 않습니다. 메뉴 > 단말 MAC 직접 입력에서 입력하세요.'
-      else if (s != null && isRandomized(s.mac))
-        "랜덤 MAC을 사용 중입니다. 설정 > Wi-Fi > 현재 네트워크의 ⓘ에서 '비공개 Wi-Fi 주소'를 끄고,"
-            ' 바뀐 주소를 다시 입력하세요.',
-      if (_monitor.log.lastError.isNotEmpty) _monitor.log.lastError,
+        'iOS는 앱에 단말 MAC을 알려 주지 않습니다. 메뉴 > 단말 MAC 직접 입력에서 입력하세요.',
     ];
   }
 
