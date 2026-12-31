@@ -1,7 +1,9 @@
 #include "LibVlc.h"
 
+#include <arpa/inet.h>
 #include <pthread.h>
 #include <stdarg.h>
+#include <stdint.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -35,6 +37,9 @@ int libvlc_media_player_get_state(libvlc_media_player_t *player);
 libvlc_media_t *libvlc_media_player_get_media(libvlc_media_player_t *player);
 int libvlc_media_get_stats(libvlc_media_t *media, libvlc_media_stats_t *stats);
 
+// live555 2016.10.21의 groupsock/include/GroupsockHelper.hh와 같다. 네트워크 바이트 순서이다.
+extern uint32_t ReceivingInterfaceAddr;
+
 enum { LOG_WARNING = 3, LOG_ERROR = 4, LOG_LINES = 6, LOG_LENGTH = 200 };
 
 // VLC의 여러 스레드가 쓰므로 log_mutex로 보호한다.
@@ -45,6 +50,8 @@ static int log_count; // 지금까지 받은 줄 수. 최근 LOG_LINES줄만 남
 static void on_log(void *data, int level, const libvlc_log_t *ctx, const char *fmt, va_list args) {
   (void)data;
   if (level < LOG_WARNING) return;
+  // iOS용 엔진에 없는 자막·음량 설정 때문에 재생기를 만들 때마다 나오며, 재생과 관계없다.
+  if (strcmp(fmt, "option %s does not exist") == 0) return;
   const char *module = NULL, *file = NULL;
   unsigned source_line = 0;
   libvlc_log_get_context(ctx, &module, &file, &source_line);
@@ -61,6 +68,11 @@ static void on_log(void *data, int level, const libvlc_log_t *ctx, const char *f
     log_count++;
   }
   pthread_mutex_unlock(&log_mutex);
+}
+
+void vlc_set_address(const char *ipv4) {
+  struct in_addr address;
+  ReceivingInterfaceAddr = inet_pton(AF_INET, ipv4, &address) == 1 ? address.s_addr : INADDR_ANY;
 }
 
 libvlc_instance_t *vlc_create(void) {

@@ -38,6 +38,7 @@ final class VideoPlayer {
   private func open(url: String, tcp: Bool, serial: Int) {
     close()
     vlc_clear_log()
+    vlc_set_address(WifiMonitor.wifiAddress())
     guard let vlc = Self.vlc, let media = libvlc_media_new_location(vlc, url) else {
       return fail(serial)
     }

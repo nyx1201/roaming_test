@@ -134,7 +134,7 @@ final class WifiMonitor: NSObject, CLLocationManagerDelegate {
   }
 
   /// Wi-Fi(en0)의 IPv4 주소. 없으면 "".
-  private static func wifiAddress() -> String {
+  static func wifiAddress() -> String {
     var list: UnsafeMutablePointer<ifaddrs>?
     guard getifaddrs(&list) == 0 else { return "" }
     defer { freeifaddrs(list) }

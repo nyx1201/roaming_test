@@ -32,6 +32,12 @@ void libvlc_video_set_format_callbacks(libvlc_media_player_t *player,
                                        libvlc_video_format_cb setup,
                                        libvlc_video_cleanup_cb cleanup);
 
+/// RTSP로 접속하기 전에 이 기기의 IPv4 주소를 알려 준다. 모르면 ""을 준다.
+///
+/// 알려 주지 않으면 VLC 안의 live555가 멀티캐스트로 주소를 알아내려 하는데, iOS에서는 Apple의 별도 권한이
+/// 없으면 실패한다. 실패하면 UDP 패킷을 받을 때마다 조회를 되풀이하느라 영상을 받지 못한다.
+void vlc_set_address(const char *ipv4);
+
 /// 실패하면 NULL.
 libvlc_instance_t *vlc_create(void);
 
