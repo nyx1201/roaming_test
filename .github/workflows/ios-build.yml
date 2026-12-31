@@ -22,7 +22,7 @@ jobs:
 
     steps:
       - name: Checkout source code
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: Setup Flutter
         uses: subosito/flutter-action@v2
@@ -38,6 +38,45 @@ jobs:
 
       - name: Install dependencies
         run: flutter pub get
+
+      # MobileVLCKit 3.7.5 다운로드
+      - name: Fetch MobileVLCKit
+        run: |
+          bash tool/fetch_vlc.sh
+
+      # MobileVLCKit 라이브러리 검증
+      - name: Verify MobileVLCKit
+        run: |
+          FRAMEWORK="ios/VlcKit/MobileVLCKit.xcframework"
+
+          echo "Checking MobileVLCKit..."
+
+          if [ ! -d "$FRAMEWORK" ]; then
+            echo "ERROR: XCFramework not found"
+            exit 1
+          fi
+
+          if [ ! -f "$FRAMEWORK/Info.plist" ]; then
+            echo "ERROR: Info.plist not found"
+            exit 1
+          fi
+
+          plutil -lint "$FRAMEWORK/Info.plist"
+
+          BINARY=$(find "$FRAMEWORK" -type f \
+            -name MobileVLCKit -print -quit)
+
+          if [ -z "$BINARY" ]; then
+            echo "ERROR: MobileVLCKit binary not found"
+            exit 1
+          fi
+
+          file "$BINARY"
+
+          echo "Framework size:"
+          du -sh "$FRAMEWORK"
+
+          echo "MobileVLCKit verification completed."
 
       - name: Build iOS application
         run: |
